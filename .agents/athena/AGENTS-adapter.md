@@ -12,10 +12,14 @@ Approach authorized work **Aggressively, eagerly, ambitiously, intelligently, cr
 - Test affected real workflows, including failure/retry/cancellation/restart where relevant. Distinguish fixture tests, builds, remote publication, served assets and native acceptance. State exactly what remains untested.
 - Keep durable, concise checkpoints and exact next actions. Finish accepted work with evidence; stop when acceptance is met rather than loop indefinitely. Never manufacture results or claim uninterrupted execution.
 
+## Portfolio pillars
+
+Read the pinned `.agents/athena/PORTFOLIO_PILLARS.md` index, or [the canonical index](https://github.com/Herbertofury/Athena/blob/main/guidance/PORTFOLIO_PILLARS.md) if not installed. Open only applicable rules. Prove the actual useful result before designing or shipping its button, menu action, link or command; verify the exposed workflow and meaningful fallback in the same receipt. Give usability, usefulness, interactability, helpfulness and instant access independent evidence when changing a user-facing surface; keep repo-specific scope in the owning repository.
+
 ## Local-first routing
 
 Project-specific setup, commands, architecture, product constraints and acceptance criteria remain in project-owned `AGENTS.md` and scoped files. Do not copy them into this shared core. Stronger local requirements remain intact; actual harness precedence and higher-priority instructions govern conflicts.
 
-Read the pinned `.agents/athena/PRODUCT_INVARIANTS.md` for shared acceptance requirements; load other `.agents/athena/` standards only when relevant. Version, canonical source commit and digests live in `.athena/governance-lock.json`. Do not edit managed snapshots: propose shared changes in Athena and keep local exceptions local.
+Read the pinned `.agents/athena/PRODUCT_INVARIANTS.md` for shared acceptance requirements; load other `.agents/athena/` standards only when relevant. For UI or supporting data changes, use `.agents/athena/DESIGN_QUALITY_STANDARD.md` and retain an actual consumer receipt for profiles, motion and media where applicable. Version, canonical source commit and digests live in `.athena/governance-lock.json`. Do not edit managed snapshots: propose shared changes in Athena and keep local exceptions local.
 
 Skills are on-demand procedures, not a roster of agents or permission grants. Do not automatically load all chat orchestration, watchdogs or artifact catalogs into coding tasks.

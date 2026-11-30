@@ -19,6 +19,8 @@ For an explicitly requested performance task, a candidate passes only when:
 
 For substantive non-performance changes that touch a hot path, a measured speedup is not mandatory when no safe opportunity exists, but the bounded free-speed pass and no-material-regression rule still apply.
 
+For an addition, compare the same existing workflow on the proven baseline and the candidate: before the addition is used, on actual first use, and under representative overlap where relevant. Check tail latency and resource cost rather than only feature throughput. For a pillar or other governance change, review its real enforcement path: no additional default agent loading, checks, startup work, or CI unless narrowly justified; use existing gates or measure the added route when it actually changes execution. Capture a verified no-loss gain when available; otherwise record why none was found without claiming a gain.
+
 ## Multi-dimensional zero-loss gate
 Protect every relevant dimension, not only the metric being optimized. Depending on the workload this can include:
 - correctness, complete result count, feature coverage, fidelity, compatibility, determinism, data safety, and QoL;
@@ -63,6 +65,27 @@ Prefer representative before/after evidence on the same workload and result iden
 - CPU/GPU/memory/I/O/network evidence when a speedup could merely shift cost.
 
 Measurement noise may justify a small explicit tolerance, but it must not become a hidden regression budget.
+
+## Concurrent interaction proof
+For changes that can affect scheduling, expensive work, shared resources or responsiveness, exercise [independent actions](PRODUCT_INVARIANTS.md#20-independent-actions-and-responsive-controls) in the real supported runtime. Use the same representative jobs and complete results before and after:
+
+1. Run a heavy job and then operate one independent action and ordinary navigation/input. Compare interaction delay (tail latency or frame/tick time as appropriate), both completion times and relevant resource peaks. Use the product's budget and measurement noise; an average alone cannot hide hitches or starvation.
+2. Cancel or fail one job under load, verify the other continues, and check stale completion cannot overwrite newer state. When two actions legitimately conflict, verify only the affected resource waits and surfaces a useful explanation.
+3. Report the measured gain only if equivalent end-to-end work and responsiveness are protected; moving the stall, lowering fidelity, hiding an unavailable feature or increasing workers until the machine saturates is not a win. Use focused repeatable cases, not new permanent monitoring or a full benchmark for unrelated changes.
+
+For mascots and other animated scenes, start a representative batch and interact while the first assets decode and during sustained animation. Compare at the same active count, original assets, animation timing, resolution, effects, sound and controls. Profile the causal path: decoding, rendering/compositing, frame dispatch or resource contention. Favor shared immutable assets/caches, incremental work and bounded scheduling that completes the same batch; use a verified Rust/native hot path when it wins end to end. A mascot cap, skipped poses/frames, reduced fidelity or hiding busy mascots is not the fix.
+
+### Scoped updates for any state change
+
+Apply this to list edits, configuration, sync/imports, scan results, file changes, game state, asset loads and installs alike. Give each change a scoped identity/revision, derive all affected consumers (including indirect dependents), and compute only the required work. Reuse unaffected views and results; coalesce equivalent work when it cannot lose changes, use bounded workers, and commit a coherent delta using stable IDs. Reserve a broader rebuild for real invalidation (for example, an incompatible schema or a lost change stream); compute it off the interaction path while unaffected capabilities stay available. Independent operations must not inherit a global refresh lock.
+
+In affected workflows, check a small change, an overlapping burst and out-of-order completion. Confirm untouched views neither redraw nor refetch unnecessarily, affected results match complete reconciliation, and unrelated navigation, editing or gameplay remains responsive. Measure time from committed change to correct visible result and interaction latency during updates, along with workload completion and resource cost. Discard old results safely or reconcile them; optimize the real work, not what gets reported.
+
+### Incremental refresh after installation
+
+For MO2-style mod managers and other installable libraries, keep downloads, archive verification, extraction and indexing off the interaction loop. Stage independent installs concurrently where safe; publish each committed delta immediately to the affected rows, files, filters, counts, dependency/conflict views and load-order entries only where their data actually changed. Preserve selection, focus, scroll and open panels. Never put the app behind a modal refresh or rebuild every list after an ordinary install. Route a genuinely necessary full reconciliation through a background snapshot; keep the last consistent view usable and mark only affected data stale until it commits.
+
+Verify a representative single install and a multi-install batch with sorting, filtering, browsing and reordering while work is in flight. Briefly serialize only overlapping writes to the same profile/resource; preserve unrelated reorder edits across installs and ignore late results based on superseded revisions. Compare final files, dependencies, conflict winners and load order against a full rebuild, and measure commit-to-visible-update time and busy interaction latency without reducing coverage. Exercise cancellation or one failed install without rolling back another successful one.
 
 ## Ratchet rule
 Once a candidate wins the zero-loss gate, promote it as the reusable baseline and preserve the benchmark/regression evidence when practical. Future work compares against the strongest verified baseline, not an older slower one.

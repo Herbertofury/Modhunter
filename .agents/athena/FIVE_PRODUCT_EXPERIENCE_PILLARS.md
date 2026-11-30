@@ -24,6 +24,14 @@ For each affected surface identify the tasks users actually came for, their poin
 
 Put the outcome and its independent proof in the existing five-pillar receipt, under `actionScope`. Cover every changed action or behaviorally identical action family, not every repeated list row. If no user action or exposed workflow changed, record why; this is not a waiver for a backend change affecting an existing control. A missing, blocked or untested applicable action is a release blocker. Keep new proof scoped to the change and reuse existing host tests; no extra polling, UI work, or recurring generic audit.
 
+### Closeout: earn its place
+
+A working first draft is the floor, not the finish line. **Before closing a material change, do one focused usefulness pass on the affected experience.** Use it as the intended person would. Ask: Would I reach for this in a real task? Would I enjoy using it or choose it over the current route? How much does it help the user and the project? What would make it meaningfully more useful or enjoyable, and is that improvement worth the added effort, complexity or friction?
+
+Try the strongest practical improvement against the same actual task or realistic fixture, not just a brainstorm. Prefer an improvement that saves a detour, removes a repeated step, makes a decision clearer, gives a better result, or adds worthwhile delight in the right context. For a game or creative feature, enjoyment and discovery can be the main benefit. Keep the demonstrated improvement if it earns its place; keep the stronger baseline when the attempted change adds clutter or loses quality, speed, accessibility or accepted capability. Rework, combine or leave out ideas that offer no distinct benefit; preserve existing useful routes. Do not invent extras to fill the receipt.
+
+Use the existing five-pillar receipt’s `usefulnessPass`: record the baseline task/result, what you actually tried, the observed comparison with evidence, and why you kept the improvement or the baseline. A checklist answer, untested suggestion or screenshot alone is not evidence. Reuse the nearest existing test or walkthrough; this is one bounded closeout step, not another audit or required feature expansion. If it cannot be tested yet, record the blocker and exact next verification; do not close as accepted.
+
 ## 3. Interactability: Can I explore and act directly?
 
 - Give relevant content meaningful actions: open a source or detail, inspect an object, drill into evidence, search/filter/sort, mark progress, adjust or undo. In a guide or game these can be optional, animated discoveries. In a terminal, use predictable arguments, actionable output and usable exit status. Distinguish clickable actions from static labels.

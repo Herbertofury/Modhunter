@@ -85,16 +85,17 @@ Mythforge, Modhunter Siege, Atlas and the full Update Workshop.
 
 1. Standalone: open Modhunter.html. Offline review, quests, FX, survival,
    Siege and Atlas run without installing any other component.
-2. Desktop: run Desktop/Run_ModHunter.bat on Windows with Node.js installed.
-   Native tabs run the same HTML; optional read-only MO2 profile import works
-   without the MO2 Python plugin.
+2. Windows desktop: extract the current Modhunter-Rust-Windows.zip and open
+   Modhunter.exe: https://github.com/Herbertofury/Modhunter/releases/latest
+   This historical source archive does not include that Windows build.
+   Desktop/Run_ModHunter.bat --check is a source-build presence check only.
 3. MO2 plugin: run MO2/Install_to_MO2.bat and choose an MO2 installation.
    Start Tools -> Update Arsenal - Quest Board in MO2. The plugin's own
    dashboard reads the real active profile, scans mods and downloads reviewed
    archives into MO2. Desktop installation is not required.
 
-Optionally connect the desktop app to the MO2 plugin's local session
-for the same authenticated live profile in native Chromium tabs.
+For live desktop use, pair the current Rust desktop with its matching
+release plugin, not the historical plugin in this archive.
 
 ## First full update
 Select active MO2 profile and correct game runtime; choose Check all mod

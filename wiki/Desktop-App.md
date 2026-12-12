@@ -2,14 +2,16 @@
 
 [Home](Home.md) / Desktop
 
-The current desktop is **Modhunter 0.9 for Windows**, implemented in Rust with WebView2 tabs. It contains the complete updater dashboard and existing games, imports MO2 profiles without a plugin, and discovers live MO2 sessions for native update operations.
+**[Download the Windows release](https://github.com/Herbertofury/Modhunter/releases/latest)** · **[Installation and verification](Rust-Desktop.md)** · **[Build from source](../native/README.md)**
 
-**[Download Windows release](https://github.com/Herbertofury/Modhunter/releases)** · **[Installation, performance and verification](Rust-Desktop.md)** · **[Build instructions](../native/README.md)**
+Extract the complete **Modhunter-Rust-Windows.zip** and open `Modhunter.exe`, or use the Windows installer. Rust runs the desktop and CLI. WebView2 renders the dashboard and games. No Node.js or Electron installation is required.
 
-Extract the portable package and run `Modhunter.exe`, or run the NSIS installer. No Node or Electron is required to run the compiled app. Select **Import MO2** for read-only metadata inspection; choose **Instance INI** or **Mods path** for custom directory layouts. **Refresh** reuses unchanged metadata. Install the included MO2 plugin, launch its Quest Board and select **Find MO2** to connect the desktop.
+**Offline:** choose **Import MO2** for read-only metadata inspection. Use **Instance INI** or **Mods path** for split directories. **Refresh** reuses unchanged metadata.
 
-Exports save in Windows Downloads. Moving from the earlier Electron runtime requires exporting and importing dashboard progress because each runtime has its own browser storage. Live MO2 Chronicle data remains with the plugin.
+**Live:** install the matching plugin from the same release, open MO2 and wait for the profile to load. **Find MO2** reconnects on demand. The plugin owns the authenticated session and install prompts. Opening the old Quest Board first is no longer required.
 
-## Preserved Electron edition
+**Moving progress:** exports go to Windows Downloads. Import your saved dashboard backup to transfer progress. The launcher does not copy or delete earlier browser profiles. MO2 Chronicle data remains plugin-owned.
 
-The original [Electron source](../desktop/) and [legacy desktop source archive](../dist/Modhunter-Desktop-Source.zip) remain available. Follow `desktop/README.md` to run that older edition with Node. The earlier screenshots and historical packages describe that version; the Rust guide describes the current desktop.
+## Source checkout
+
+[Desktop launcher and checks](../desktop/README.md) explain how to select the native release build and run `desktop\Run_ModHunter.bat --check` without opening the app. Earlier screenshots, shell source and historical archives describe an older edition, not an installation method or proof of current Windows behavior.

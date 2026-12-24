@@ -122,6 +122,41 @@ class OperationJournalTests(unittest.TestCase):
         self.assertFalse(record["actionable"])
         self.assertEqual(self.path.read_text("utf-8"), line)
 
+    def test_missing_latest_archive_identity_cannot_inherit_prior_file_proof(self):
+        # The state machine supplies complete current snapshots, but a later
+        # incomplete receipt can still omit a provider file ID or runtime.
+        # Preserve prior display history and timeline without claiming proof
+        # assembled from different events.
+        for missing in ("fileId", "modId", "itemId", "game", "gameRuntime", "targetVersion", "provider"):
+            with self.subTest(missing=missing):
+                path = self.path.with_name("operations-" + missing + ".jsonl")
+                journal = OperationJournal(path, "session")
+                original = {**ticket(), "status": "installed", "verifiedUpdate": True}
+                def archive(j):
+                    return j.nexus_archive_for_review("p1", "skyrimspecialedition", "1.5.97",
+                                                      "live-1", 15, "2.0")
+                self.assertTrue(journal.record(original, 11))
+                self.assertEqual(archive(journal), 48)
+                incomplete = dict(original)
+                incomplete.pop(missing)
+                self.assertTrue(journal.record(incomplete, 11))
+                self.assertTrue(journal.record(incomplete, 11))  # identical callback
+                self.assertIsNone(archive(journal))
+                row = journal.profile("p1")["records"][0]
+                self.assertEqual(row["fileId"], 48)  # historical display retained
+                self.assertFalse(row["actionable"])
+                self.assertEqual(len(row["timeline"]), 2)
+                events = [json.loads(line) for line in path.read_text("utf-8").splitlines()]
+                self.assertEqual(len(events), 2)
+                self.assertNotIn(missing, events[-1]["ticket"])
+                reopened = OperationJournal(path, "new-session")
+                self.assertIsNone(archive(reopened))
+                self.assertEqual(len(reopened.profile("p1")["records"][0]["timeline"]), 2)
+                # A subsequent complete receipt can restore exact evidence.
+                self.assertTrue(journal.record({**original, "fileId": 49}, 11))
+                self.assertEqual(archive(journal), 49)
+                self.assertEqual(archive(OperationJournal(path, "third-session")), 49)
+
     def test_repair_torn_last_line_without_losing_valid_receipts(self):
         j = OperationJournal(self.path, "old")
         j.record(ticket(), 5)

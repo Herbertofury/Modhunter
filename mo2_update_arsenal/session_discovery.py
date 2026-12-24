@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import stat
 import sys
 import tempfile
 import threading
@@ -85,9 +86,30 @@ class SessionDiscovery:
             if path is None or written is None:
                 return
             try:
-                with path.open("rb") as source:
+                before = path.lstat()
+                def regular(info):
+                    return stat.S_ISREG(info.st_mode) and not (
+                        getattr(info, "st_file_attributes", 0) & 0x400)
+                if not regular(before) or before.st_size != len(written):
+                    return
+                # A replaced FIFO must not block MO2 shutdown before descriptor
+                # validation. Do not follow a replaced symlink on POSIX.
+                def opener(name, flags):
+                    return os.open(name, flags | getattr(os, "O_NONBLOCK", 0)
+                                   | getattr(os, "O_NOFOLLOW", 0))
+                fields = ("st_dev", "st_ino", "st_size", "st_mtime_ns")
+                def same(first, second, keys):
+                    return all(getattr(first, key) == getattr(second, key) for key in keys)
+                with open(path, "rb", opener=opener) as source:
+                    opened = os.fstat(source.fileno())
+                    if not regular(opened) or not same(before, opened, fields):
+                        return
                     current = source.read(MAX_DESCRIPTOR_BYTES + 1)
-                if current == written:
+                    observed = os.fstat(source.fileno())
+                    if not regular(observed) or not same(opened, observed, (*fields, "st_ctime_ns")):
+                        return
+                after = path.lstat()
+                if current == written and regular(after) and same(before, after, (*fields, "st_ctime_ns")):
                     path.unlink()
                 # Another writer's replacement is deliberately left alone.
             except FileNotFoundError:

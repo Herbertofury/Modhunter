@@ -5,6 +5,9 @@ import copy
 import http.client
 import json
 import os
+import subprocess
+import sys
+import textwrap
 import tempfile
 import unittest
 from pathlib import Path
@@ -126,6 +129,71 @@ class SessionDiscoveryTests(unittest.TestCase):
         own.write_bytes(replaced)
         service.stop()
         self.assertEqual(own.read_bytes(), replaced)
+
+    def test_cleanup_preserves_same_length_replaced_descriptor(self):
+        discovery = SessionDiscovery(self.folder)
+        self.addCleanup(discovery.close)
+        self.assertTrue(discovery.publish("http://127.0.0.1:51234/", "first", "First"))
+        own = next(self.folder.glob("*.json"))
+        original = own.read_bytes()
+        replaced = original.replace(b"First", b"Other")
+        self.assertNotEqual(original, replaced)
+        self.assertEqual(len(original), len(replaced))
+        own.write_bytes(replaced)
+        discovery.close()
+        self.assertEqual(own.read_bytes(), replaced)
+
+    def test_cleanup_does_not_open_replaced_symlink(self):
+        discovery = SessionDiscovery(self.folder)
+        self.addCleanup(discovery.close)
+        self.assertTrue(discovery.publish("http://127.0.0.1:51234/", "first", "First"))
+        own = next(self.folder.glob("*.json"))
+        other = self.root / "other.json"
+        other.write_bytes(own.read_bytes())
+        own.unlink()
+        try:
+            own.symlink_to(other)
+        except (NotImplementedError, OSError):
+            self.skipTest("Symlink creation unavailable")
+        with patch("builtins.open", side_effect=AssertionError("Unexpected descriptor open")), \
+             patch("io.open", side_effect=AssertionError("Unexpected descriptor open")):
+            discovery.close()
+        self.assertTrue(own.is_symlink())
+        self.assertTrue(other.is_file())
+
+    @unittest.skipUnless(hasattr(os, "mkfifo") and hasattr(os, "O_NONBLOCK"), "POSIX FIFO required")
+    def test_cleanup_rejects_fifo_replacements_without_waiting(self):
+        script = textwrap.dedent("""
+            import os, stat, tempfile
+            from pathlib import Path
+            from unittest.mock import patch
+            from mo2_update_arsenal.session_discovery import SessionDiscovery
+            with tempfile.TemporaryDirectory() as directory:
+                folder = Path(directory)
+                for race in (False, True):
+                    discovery = SessionDiscovery(folder)
+                    assert discovery.publish("http://127.0.0.1:51234/", "first", "First")
+                    own = next(folder.glob("*.json"))
+                    real_open = open
+                    def replace_then_open(path, *args, **kwargs):
+                        if Path(path) == own:
+                            own.unlink()
+                            os.mkfifo(own)
+                        return real_open(path, *args, **kwargs)
+                    if race:
+                        with patch("builtins.open", side_effect=replace_then_open), patch("io.open", side_effect=replace_then_open):
+                            discovery.close()
+                    else:
+                        own.unlink()
+                        os.mkfifo(own)
+                        discovery.close()
+                    assert stat.S_ISFIFO(own.lstat().st_mode)
+                    assert discovery._path is None
+                    own.unlink()
+        """)
+        result = subprocess.run([sys.executable, "-c", script], capture_output=True,
+                                text=True, timeout=5, cwd=Path(__file__).resolve().parents[1])
+        self.assertEqual(result.returncode, 0, result.stderr)
 
     def test_write_failure_does_not_block_live_http_service(self):
         invalid_directory = self.root / "regular-file"

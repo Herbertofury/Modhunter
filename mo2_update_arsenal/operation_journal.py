@@ -27,6 +27,8 @@ _STRINGS = {
     "installedVersion": 100, "targetVersion": 100, "fileVersion": 100,
 }
 _NUMBERS = ("downloadId", "modId", "fileId", "assetId")
+_ARCHIVE_PROOF_FIELDS = frozenset(("profileId", "itemId", "status", "verifiedUpdate",
+                                   "provider", "modId", "fileId", "game", "gameRuntime", "targetVersion"))
 
 
 def _stamp() -> str:
@@ -71,6 +73,9 @@ class OperationJournal:
         self.session_id = session_id or secrets.token_hex(12)
         self.lock = threading.RLock()
         self.records: dict[str, dict] = {}
+        # Preserve merged display history, but track which fields were actually
+        # present in the latest receipt for exact archive provenance.
+        self._latest_fields: dict[str, frozenset[str]] = {}
         self.error = ""
         self._pending_events: list[dict] = []
         self._read_existing()
@@ -118,6 +123,7 @@ class OperationJournal:
             prior = {"key": key, "sessionId": session_id, "firstAt": at, "timeline": []}
             self.records[key] = prior
         prior.update(ticket)
+        self._latest_fields[key] = frozenset(ticket)
         prior["lastAt"] = at
         prior["timeline"].append({
             "at": at, "status": ticket["status"],
@@ -135,7 +141,10 @@ class OperationJournal:
             key = self.session_id + ":" + operation
             with self.lock:
                 previous = self.records.get(key)
-                unchanged = previous and all(previous.get(k) == v for k, v in sanitized.items())
+                # Omitting a previously reported field changes the evidence,
+                # even if every remaining field equals the merged history.
+                unchanged = (previous and self._latest_fields.get(key) == frozenset(sanitized)
+                             and all(previous.get(k) == v for k, v in sanitized.items()))
                 if not unchanged:
                     at = _stamp()
                     event = {"schemaVersion": 1, "eventId": secrets.token_hex(16),
@@ -202,6 +211,10 @@ class OperationJournal:
                     or newest.get("provider") != "nexus" or newest.get("modId") != mod_id
                     or newest.get("game") != game or newest.get("gameRuntime") != runtime
                     or newest.get("targetVersion") != installed_version):
+                return None
+            # A previous event may supply a display-only historical value.
+            # Never reconstruct exact provenance by combining separate receipts.
+            if not _ARCHIVE_PROOF_FIELDS <= self._latest_fields.get(newest["key"], frozenset()):
                 return None
             file_id = newest.get("fileId")
             return file_id if type(file_id) is int and 0 < file_id <= 9_007_199_254_740_991 else None

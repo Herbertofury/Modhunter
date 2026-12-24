@@ -29,7 +29,7 @@ TICKET = {
     "profileId": "skyrim:main", "profileName": "Primary",
     "game": "skyrimspecialedition", "gameRuntime": "1.5.97", "status": "complete",
     "itemId": "live-test", "installedVersion": "1.1", "targetVersion": "2.4",
-    "provider": "nexus", "fileId": 48, "fileName": "Animations-SE-2.4.7z",
+    "provider": "nexus", "modId": 45, "fileId": 48, "fileName": "Animations-SE-2.4.7z",
     "fileVersion": "2.4", "reviewed": True,
     "riskReasons": ["Native/configuration flag: DLL", "Existing compatibility advisory: check"],
 }
@@ -64,6 +64,44 @@ class InstallBriefTests(unittest.TestCase):
                 result = build_install_brief(snap, copy.deepcopy(TICKET), 711)
                 self.assertFalse(result["canInstall"], result)
                 self.assertTrue(result["errors"])
+
+    def test_exact_linked_nexus_identifiers_do_not_coerce_or_disappear(self):
+        invalid = (True, False, 0, -1, 45.0, 45.9, "45.0", "+45", " 45", "４５",
+                   9_007_199_254_740_992, "99999999999999999999")
+        for field in ("modId", "fileId"):
+            for value in (*invalid, None):
+                with self.subTest(field=field, value=value):
+                    altered = {**TICKET, field: value, "assetId": 48}
+                    result = build_install_brief(SNAP, altered, 711)
+                    self.assertFalse(result["canInstall"])
+                    self.assertIn("Nexus " + ("project" if field == "modId" else "file"), " ".join(result["errors"]))
+                    if field == "fileId":
+                        self.assertEqual(result["fileId"], 0)
+            missing = dict(TICKET)
+            del missing[field]
+            self.assertFalse(build_install_brief(SNAP, missing, 711)["canInstall"])
+        for value in (*invalid, None):
+            with self.subTest(current_nexus_id=value):
+                snap = copy.deepcopy(SNAP)
+                snap["items"][0]["nexusId"] = value
+                self.assertFalse(build_install_brief(snap, TICKET, 711)["canInstall"])
+
+    def test_exact_ascii_ids_and_unlinked_native_review_remain_available(self):
+        snap = copy.deepcopy(SNAP)
+        snap["items"][0]["nexusId"] = "45"
+        ticket = {**TICKET, "modId": "45", "fileId": "48"}
+        result = build_install_brief(snap, ticket, 711)
+        self.assertTrue(result["canInstall"], result)
+        self.assertEqual(result["fileId"], 48)
+        # Do not invent a Nexus file identity from an unrelated asset ID.
+        # An unlinked live archive still opens only the native interactive review.
+        unlinked = {**TICKET, "itemId": "", "reviewed": False, "assetId": 48}
+        for key in ("modId", "fileId"):
+            unlinked.pop(key)
+        native = build_install_brief(SNAP, unlinked, 711)
+        self.assertTrue(native["canInstall"], native)
+        self.assertEqual(native["fileId"], 0)
+        self.assertTrue(any("not tied to an exact" in warning for warning in native["warnings"]))
 
     def test_newly_detected_compatibility_risks_fail_closed(self):
         snap = copy.deepcopy(SNAP)
@@ -154,6 +192,21 @@ class InstallBriefServerTests(unittest.TestCase):
                 self.assertIn("Nexus project", result["error"])
                 self.assertEqual(self.calls, ["download"])
         self.service.set_snapshot(copy.deepcopy(SNAP))
+        self.assertTrue(self.service.preview_install(711)["canInstall"])
+
+    def test_malformed_current_nexus_receipt_never_dispatches_native_install(self):
+        for field, value in (("modId", 45.9), ("fileId", 48.9), ("modId", True)):
+            with self.subTest(field=field, value=value):
+                with self.service._guard:
+                    self.service._downloads[711][field] = value
+                preview = self.service.preview_install(711)
+                self.assertFalse(preview["canInstall"])
+                result = self.service.install_reviewed_download(711)
+                self.assertFalse(result["ok"])
+                self.assertIn("Nexus", result["error"])
+                self.assertEqual(self.calls, ["download"])
+                with self.service._guard:
+                    self.service._downloads[711][field] = TICKET[field]
         self.assertTrue(self.service.preview_install(711)["canInstall"])
 
     def test_install_preview_endpoint_is_session_authorized(self):

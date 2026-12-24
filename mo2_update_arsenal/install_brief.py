@@ -5,6 +5,7 @@ claims that an archive is safe, never reads local files and never installs.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from .download_ids import download_id as parse_download_id
@@ -22,6 +23,18 @@ def _positive_int(value: Any) -> int:
     except (ValueError, TypeError, OverflowError):
         return 0
     return n if n > 0 else 0
+
+
+def _nexus_id(value: Any) -> int:
+    # Nexus IDs cross the Python/browser/native boundary. Never round a
+    # fractional number, accept a boolean, or silently reinterpret a spelling.
+    if type(value) is int:
+        candidate = value
+    elif type(value) is str and re.fullmatch(r"[0-9]{1,16}", value):
+        candidate = int(value)
+    else:
+        return 0
+    return candidate if 0 < candidate <= 9_007_199_254_740_991 else 0
 
 
 def build_install_brief(snapshot: dict, ticket: dict | None, download_id: Any, *, content_backup_available=False) -> dict:
@@ -49,6 +62,8 @@ def build_install_brief(snapshot: dict, ticket: dict | None, download_id: Any, *
         failures.append("The MO2 profile name changed since this archive was queued")
 
     item_id = str(ticket.get("itemId") or "")
+    nexus = ticket.get("provider") == "nexus"
+    nexus_file = _nexus_id(ticket.get("fileId")) if nexus else 0
     item = None
     if item_id:
         try:
@@ -59,10 +74,15 @@ def build_install_brief(snapshot: dict, ticket: dict | None, download_id: Any, *
             if item is None:
                 failures.append("The originally selected mod is no longer installed in this MO2 profile")
     if item:
-        queued_project = _positive_int(ticket.get("modId"))
-        if (ticket.get("provider") == "nexus" and queued_project
-                and _positive_int(item.get("nexusId")) != queued_project):
-            failures.append("The Nexus project linked to this mod changed; review the exact archive again")
+        if nexus:
+            queued_project = _nexus_id(ticket.get("modId"))
+            reviewed = ticket.get("reviewed") is True
+            if (reviewed or "modId" in ticket) and not queued_project:
+                failures.append("The Nexus project identity is missing or invalid; review the exact archive again")
+            elif queued_project and _nexus_id(item.get("nexusId")) != queued_project:
+                failures.append("The Nexus project linked to this mod changed; review the exact archive again")
+            if (reviewed or "fileId" in ticket) and not nexus_file:
+                failures.append("The Nexus file identity is missing or invalid; review the exact archive again")
         if str(item.get("installedVersion") or "") != str(ticket.get("installedVersion") or ""):
             failures.append("The installed version changed after you queued this download")
         latest = str((item.get("update") or {}).get("latestVersion") or "")
@@ -96,7 +116,7 @@ def build_install_brief(snapshot: dict, ticket: dict | None, download_id: Any, *
         "errors": failures, "warnings": list(dict.fromkeys(notices)),
         "modName": str(item.get("name") or item_id) if item else str(ticket.get("name") or "Unlinked download"),
         "itemId": item_id, "provider": str(ticket.get("provider") or "unknown"),
-        "fileId": _positive_int(ticket.get("fileId") or ticket.get("assetId")),
+        "fileId": nexus_file if nexus else _positive_int(ticket.get("fileId") or ticket.get("assetId")),
         "assetKey": str(ticket.get("assetKey") or ""), "assetProof": str(ticket.get("assetProof") or ""),
         "archiveName": str(ticket.get("fileName") or ticket.get("name") or "Exact archive in MO2 Downloads"),
         "fileVersion": str(ticket.get("fileVersion") or ""),
